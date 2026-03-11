@@ -1,0 +1,942 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>ExCorX - منصة ترونافا للتداول</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --bg:#0d1117;--bg2:#161b22;--bg3:#21262d;--bg4:#2d333b;
+  --primary:#f0b90b;--primary2:#d4a00a;
+  --text:#e6edf3;--text2:#8b949e;--text3:#6e7681;
+  --green:#00c48c;--red:#f6465d;
+  --border:#30363d;--radius:10px;--shadow:0 2px 12px rgba(0,0,0,.4);
+}
+body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;font-size:14px;min-height:100vh;overflow-x:hidden}
+a{color:inherit;text-decoration:none}
+.page{display:none;min-height:100vh;padding-bottom:70px;animation:fadeIn .2s ease}
+.page.active{display:block}
+@keyframes fadeIn{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+
+/* ========== LOADING & TOAST ========== */
+#app-loading{display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,.6);z-index:9999;align-items:center;justify-content:center;flex-direction:column;gap:12px}
+.loader{width:40px;height:40px;border:3px solid var(--border);border-top-color:var(--primary);border-radius:50%;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.app-toast{display:none;position:fixed;bottom:80px;left:50%;transform:translateX(-50%);background:var(--bg3);color:var(--text);padding:10px 20px;border-radius:20px;font-size:13px;z-index:9998;box-shadow:var(--shadow);white-space:nowrap;max-width:80vw}
+.app-toast.show{display:block;animation:toastIn .2s ease}
+.app-toast.success{background:#1a4731;color:var(--green)}
+.app-toast.error{background:#4a1a1a;color:var(--red)}
+@keyframes toastIn{from{opacity:0;bottom:60px}to{opacity:1;bottom:80px}}
+
+/* ========== NAV BAR ========== */
+.nav-bar{background:var(--bg2);padding:12px 16px;display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--border);position:sticky;top:0;z-index:100}
+.nav-back{background:none;border:none;color:var(--text);font-size:20px;cursor:pointer;padding:4px}
+.nav-title{font-size:16px;font-weight:600;flex:1;text-align:center}
+.nav-action{font-size:13px;color:var(--primary);cursor:pointer;background:none;border:none}
+
+/* ========== TAB BAR ========== */
+#main-tabbar{display:none;position:fixed;bottom:0;left:0;right:0;background:var(--bg2);border-top:1px solid var(--border);z-index:200;flex-direction:row;justify-content:space-around;align-items:center;padding:8px 0}
+.tab-item{display:flex;flex-direction:column;align-items:center;gap:3px;cursor:pointer;padding:4px 12px;border-radius:8px;transition:.15s;flex:1}
+.tab-item.active .tab-icon,.tab-item.active .tab-label{color:var(--primary)}
+.tab-icon{font-size:20px;color:var(--text3)}
+.tab-label{font-size:10px;color:var(--text3)}
+
+/* ========== FORMS ========== */
+.form-card{background:var(--bg2);border-radius:var(--radius);padding:24px 20px;margin:16px}
+.form-title{font-size:22px;font-weight:700;margin-bottom:6px}
+.form-subtitle{font-size:13px;color:var(--text2);margin-bottom:24px}
+.input-group{margin-bottom:16px}
+.input-label{font-size:13px;color:var(--text2);margin-bottom:6px;display:block}
+.input-wrap{position:relative}
+.form-input{width:100%;background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:12px 16px;color:var(--text);font-size:14px;transition:.2s;outline:none;-webkit-appearance:none}
+.form-input:focus{border-color:var(--primary);background:var(--bg4)}
+.form-input::placeholder{color:var(--text3)}
+.input-suffix{position:absolute;left:12px;top:50%;transform:translateY(-50%);background:none;border:none;color:var(--primary);font-size:13px;cursor:pointer;white-space:nowrap}
+.form-select{width:100%;background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:12px 16px;color:var(--text);font-size:14px;outline:none;-webkit-appearance:none;cursor:pointer}
+.btn-primary{width:100%;background:var(--primary);color:#000;border:none;border-radius:8px;padding:14px;font-size:15px;font-weight:700;cursor:pointer;transition:.2s;margin-top:8px}
+.btn-primary:hover{background:var(--primary2)}
+.btn-primary:disabled{opacity:.5;cursor:not-allowed}
+.btn-outline{width:100%;background:none;color:var(--primary);border:1px solid var(--primary);border-radius:8px;padding:13px;font-size:14px;font-weight:600;cursor:pointer;transition:.2s}
+.btn-outline:hover{background:rgba(240,185,11,.1)}
+.form-link{text-align:center;margin-top:16px;font-size:13px;color:var(--text2)}
+.form-link span{color:var(--primary);cursor:pointer;font-weight:600}
+.form-divider{text-align:center;color:var(--text3);font-size:12px;margin:12px 0;position:relative}
+.form-divider::before,.form-divider::after{content:'';position:absolute;top:50%;width:40%;height:1px;background:var(--border)}
+.form-divider::before{right:0}.form-divider::after{left:0}
+
+/* ========== CARDS ========== */
+.card{background:var(--bg2);border-radius:var(--radius);padding:16px;margin:12px 16px;border:1px solid var(--border)}
+.section-title{font-size:12px;color:var(--text3);padding:8px 16px 4px;text-transform:uppercase;letter-spacing:.5px}
+
+/* ========== HOME ========== */
+.home-header{background:linear-gradient(135deg,var(--bg2),var(--bg3));padding:24px 16px 20px;position:relative;overflow:hidden}
+.home-header::before{content:'';position:absolute;top:-50px;right:-50px;width:200px;height:200px;background:radial-gradient(circle,rgba(240,185,11,.15),transparent);border-radius:50%}
+.home-greeting{font-size:13px;color:var(--text2);margin-bottom:4px}
+.home-total-label{font-size:13px;color:var(--text2);margin-top:12px}
+.home-total-value{font-size:28px;font-weight:700;color:var(--text)}
+.home-actions{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:16px}
+.action-btn{display:flex;flex-direction:column;align-items:center;gap:6px;background:var(--bg2);border-radius:10px;padding:14px 8px;cursor:pointer;border:1px solid var(--border);transition:.15s}
+.action-btn:hover{border-color:var(--primary);background:var(--bg3)}
+.action-icon{font-size:20px}
+.action-label{font-size:11px;color:var(--text2)}
+.currency-item{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;border-bottom:1px solid var(--border);cursor:pointer;transition:.15s}
+.currency-item:hover{background:var(--bg3)}
+.currency-item:last-child{border-bottom:none}
+.currency-left{display:flex;align-items:center;gap:10px}
+.currency-icon{width:36px;height:36px;background:linear-gradient(135deg,var(--primary),var(--primary2));border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;color:#000;flex-shrink:0}
+.currency-icon.sm{width:28px;height:28px;font-size:11px}
+.currency-name{font-size:14px;font-weight:600}
+.currency-sub{font-size:11px;color:var(--text3)}
+.currency-right{text-align:left}
+.currency-price{font-size:14px;font-weight:600}
+.currency-change{font-size:12px;padding:2px 6px;border-radius:4px}
+.currency-change.up{color:var(--green);background:rgba(0,196,140,.1)}
+.currency-change.down{color:var(--red);background:rgba(246,70,93,.1)}
+
+/* ========== MARKET ========== */
+.market-search-wrap{padding:12px 16px;position:sticky;top:49px;background:var(--bg);z-index:10}
+.market-search-input{width:100%;background:var(--bg2);border:1px solid var(--border);border-radius:8px;padding:10px 16px 10px 36px;color:var(--text);font-size:14px;outline:none}
+.market-search-wrap::before{content:'🔍';position:absolute;right:28px;top:50%;transform:translateY(-50%);font-size:13px;pointer-events:none}
+.market-tabs{display:flex;gap:0;padding:0 16px 8px;border-bottom:1px solid var(--border);overflow-x:auto}
+.market-tab{padding:6px 16px;font-size:13px;color:var(--text2);cursor:pointer;border-bottom:2px solid transparent;white-space:nowrap;transition:.15s}
+.market-tab.active{color:var(--primary);border-bottom-color:var(--primary)}
+.market-item{display:flex;align-items:center;padding:12px 16px;border-bottom:1px solid var(--border);cursor:pointer;transition:.15s}
+.market-item:hover{background:var(--bg2)}
+.market-left{display:flex;align-items:center;gap:10px;flex:1}
+.market-name{font-size:14px;font-weight:600}
+.market-vol{font-size:11px;color:var(--text3)}
+.market-center{flex:1;text-align:center}
+.market-price{font-size:14px;font-weight:600}
+.market-right{text-align:left}
+.market-change-badge{padding:4px 10px;border-radius:6px;font-size:13px;font-weight:600}
+.market-change-badge.up{background:var(--green);color:#fff}
+.market-change-badge.down{background:var(--red);color:#fff}
+
+/* ========== WALLET ========== */
+.wallet-header{background:linear-gradient(135deg,#1a2a3a,var(--bg2));padding:24px 16px;text-align:center}
+.wallet-total-label{font-size:13px;color:var(--text2);margin-bottom:6px}
+.wallet-total-value{font-size:30px;font-weight:700}
+.wallet-actions{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin:16px}
+.wallet-action-btn{background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:14px;text-align:center;cursor:pointer;transition:.15s;font-size:12px;color:var(--text2)}
+.wallet-action-btn:hover{border-color:var(--primary);color:var(--primary)}
+.wallet-action-icon{font-size:22px;display:block;margin-bottom:4px}
+.wallet-coin-item{display:flex;justify-content:space-between;align-items:center;padding:14px 16px;border-bottom:1px solid var(--border)}
+.wallet-coin-left{display:flex;align-items:center;gap:10px}
+.wallet-coin-name{font-size:14px;font-weight:600}
+.wallet-coin-network{font-size:11px;color:var(--text3)}
+.wallet-coin-right{text-align:left}
+.wallet-coin-amount{font-size:14px;font-weight:600}
+.wallet-coin-usdt{font-size:11px;color:var(--text3)}
+
+/* ========== DEPOSIT ADDRESS ========== */
+.address-box{background:var(--bg3);border-radius:8px;padding:12px 16px;margin:8px 0;display:flex;justify-content:space-between;align-items:center;word-break:break-all;gap:8px}
+.address-val{font-size:12px;color:var(--text);flex:1;font-family:monospace}
+.copy-btn{background:var(--primary);color:#000;border:none;border-radius:6px;padding:6px 12px;font-size:12px;font-weight:600;cursor:pointer;flex-shrink:0;white-space:nowrap}
+
+/* ========== MINE ========== */
+.mine-header{background:linear-gradient(135deg,var(--bg2),var(--bg3));padding:24px 16px;display:flex;align-items:center;gap:14px}
+.mine-avatar{width:60px;height:60px;background:linear-gradient(135deg,var(--primary),var(--primary2));border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:700;color:#000;flex-shrink:0}
+.mine-info{flex:1}
+.mine-nickname{font-size:18px;font-weight:700}
+.mine-email{font-size:12px;color:var(--text2);margin-top:3px}
+.mine-uid{font-size:11px;color:var(--text3);margin-top:2px}
+.mine-cert-badge{display:inline-flex;align-items:center;gap:4px;background:rgba(0,196,140,.15);color:var(--green);padding:3px 8px;border-radius:12px;font-size:11px;margin-top:4px}
+.mine-menu{background:var(--bg2);border-radius:var(--radius);margin:12px 16px;overflow:hidden;border:1px solid var(--border)}
+.mine-menu-item{display:flex;align-items:center;padding:14px 16px;border-bottom:1px solid var(--border);cursor:pointer;transition:.15s}
+.mine-menu-item:last-child{border-bottom:none}
+.mine-menu-item:hover{background:var(--bg3)}
+.mine-menu-icon{font-size:18px;margin-left:12px;width:24px;text-align:center}
+.mine-menu-label{flex:1;font-size:14px}
+.mine-menu-arrow{color:var(--text3);font-size:16px}
+.mine-menu-right{font-size:12px;color:var(--text3)}
+
+/* ========== FINANCE ========== */
+.finance-banner{background:linear-gradient(135deg,#1a2f4a,var(--bg2));padding:20px 16px;border-radius:0}
+.finance-banner-title{font-size:20px;font-weight:700;margin-bottom:4px}
+.finance-banner-sub{font-size:13px;color:var(--text2)}
+.finance-stats{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin:16px}
+.finance-stat{background:var(--bg2);border-radius:10px;padding:14px;text-align:center;border:1px solid var(--border)}
+.finance-stat-val{font-size:16px;font-weight:700;color:var(--primary)}
+.finance-stat-label{font-size:11px;color:var(--text3);margin-top:4px}
+
+/* ========== CERTIFIED / GOOGLE AUTH ========== */
+.qr-code-wrap{text-align:center;padding:20px}
+.qr-code-img{width:160px;height:160px;border:3px solid var(--primary);border-radius:10px;object-fit:cover}
+.secret-box{background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:12px;text-align:center;font-family:monospace;font-size:14px;letter-spacing:2px;margin:12px 0}
+
+/* ========== NOTICES ========== */
+.notice-item{padding:14px 16px;border-bottom:1px solid var(--border)}
+.notice-title{font-size:14px;font-weight:600;margin-bottom:4px}
+.notice-content{font-size:13px;color:var(--text2);margin-bottom:6px;line-height:1.5}
+.notice-time{font-size:11px;color:var(--text3)}
+
+/* ========== HELP ========== */
+.help-item{padding:14px 16px;border-bottom:1px solid var(--border);cursor:pointer}
+.help-title{font-size:14px;font-weight:600;margin-bottom:4px}
+.help-content{font-size:13px;color:var(--text2);line-height:1.5;display:none}
+.help-item.expanded .help-content{display:block}
+
+/* ========== LOAN ========== */
+.loan-info-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:8px 0}
+.loan-info-item{background:var(--bg3);border-radius:8px;padding:12px}
+.loan-info-label{font-size:11px;color:var(--text3);margin-bottom:4px}
+.loan-info-val{font-size:15px;font-weight:600;color:var(--primary)}
+
+/* ========== EMPTY / MISC ========== */
+.empty-text{text-align:center;color:var(--text3);padding:40px 0;font-size:14px}
+.tag-badge{display:inline-block;padding:3px 8px;border-radius:12px;font-size:11px;font-weight:600}
+.tag-pending{background:rgba(240,185,11,.15);color:var(--primary)}
+.tag-success{background:rgba(0,196,140,.15);color:var(--green)}
+.tag-fail{background:rgba(246,70,93,.15);color:var(--red)}
+.divider{height:1px;background:var(--border);margin:4px 0}
+.text-center{text-align:center}
+.text-primary{color:var(--primary)}
+.text-green{color:var(--green)}
+.text-red{color:var(--red)}
+.text-gray{color:var(--text3)}
+.mt-8{margin-top:8px}.mt-16{margin-top:16px}.mb-8{margin-bottom:8px}.mb-16{margin-bottom:16px}
+.flex-between{display:flex;justify-content:space-between;align-items:center}
+.tips-box{background:rgba(240,185,11,.08);border:1px solid rgba(240,185,11,.2);border-radius:8px;padding:12px;font-size:12px;color:var(--text2);line-height:1.6;margin:8px 0}
+
+/* ========== RESPONSIVE ========== */
+@media(min-width:480px){
+  .page{max-width:480px;margin:0 auto;position:relative}
+  #main-tabbar{max-width:480px;left:50%;transform:translateX(-50%)}
+}
+</style>
+</head>
+<body>
+
+<!-- LOADING OVERLAY -->
+<div id="app-loading"><div class="loader"></div><span style="font-size:13px;color:#8b949e">جاري التحميل...</span></div>
+
+<!-- TOAST -->
+<div class="app-toast" id="app-toast"></div>
+
+<!-- ==================== PAGE: LOGIN ==================== -->
+<div id="page-login" class="page">
+  <div style="padding:60px 0 20px;text-align:center">
+    <div style="font-size:32px;font-weight:800;color:var(--primary)">ExCorX</div>
+    <div style="font-size:13px;color:var(--text2);margin-top:6px">منصة ترونافا للتداول في العملات المشفرة</div>
+  </div>
+  <div class="form-card">
+    <div class="form-title">تسجيل الدخول</div>
+    <div class="form-subtitle">استخدم البريد الإلكتروني لتسجيل الدخول لحسابك</div>
+    <form id="login-form">
+      <div class="input-group">
+        <label class="input-label">البريد الإلكتروني</label>
+        <input id="login-email" type="email" class="form-input" placeholder="يرجى إدخال حساب الدخول" autocomplete="username">
+      </div>
+      <div class="input-group">
+        <label class="input-label">كلمة المرور</label>
+        <div class="input-wrap">
+          <input id="login-password" type="password" class="form-input" placeholder="يرجى إدخال كلمة المرور" autocomplete="current-password">
+          <button type="button" class="input-suffix" onclick="togglePwd('login-password',this)">إظهار</button>
+        </div>
+      </div>
+      <div class="flex-between mb-16" style="margin-top:-8px">
+        <span></span>
+        <span class="text-primary" style="font-size:13px;cursor:pointer" onclick="App.showPage('forgot')">نسيت كلمة المرور؟</span>
+      </div>
+      <button type="submit" class="btn-primary">تسجيل الدخول</button>
+    </form>
+    <div class="form-link">لا توجد لديك حساب؟ <span id="btn-to-register" onclick="App.showPage('register')">إنشاء حساب</span></div>
+  </div>
+</div>
+
+<!-- ==================== PAGE: REGISTER ==================== -->
+<div id="page-register" class="page">
+  <div class="nav-bar">
+    <button class="nav-back" data-back="login">&#8594;</button>
+    <div class="nav-title">تسجيل حساب بالبريد الإلكتروني</div>
+  </div>
+  <div class="form-card" style="margin-top:0">
+    <form id="register-form">
+      <div class="input-group">
+        <label class="input-label">البريد الإلكتروني</label>
+        <input id="reg-email" type="email" class="form-input" placeholder="يرجى إدخال البريد الإلكتروني" autocomplete="email">
+      </div>
+      <div class="input-group">
+        <label class="input-label">كود التحقق</label>
+        <div class="input-wrap">
+          <input id="reg-email-code" type="text" class="form-input" placeholder="يرجى إدخال كود التحقق" style="padding-left:80px">
+          <button type="button" id="btn-send-email-code" class="input-suffix">إرسال</button>
+        </div>
+      </div>
+      <div class="input-group">
+        <label class="input-label">كلمة المرور</label>
+        <div class="input-wrap">
+          <input id="reg-password" type="password" class="form-input" placeholder="يرجى إدخال كلمة المرور">
+          <button type="button" class="input-suffix" onclick="togglePwd('reg-password',this)">إظهار</button>
+        </div>
+      </div>
+      <div class="input-group">
+        <label class="input-label">إعادة إدخال كلمة المرور</label>
+        <div class="input-wrap">
+          <input id="reg-confirm-password" type="password" class="form-input" placeholder="يرجى إعادة إدخال كلمة المرور">
+          <button type="button" class="input-suffix" onclick="togglePwd('reg-confirm-password',this)">إظهار</button>
+        </div>
+      </div>
+      <div class="input-group">
+        <label class="input-label">كلمة مرور الأموال</label>
+        <div class="input-wrap">
+          <input id="reg-pay-password" type="password" class="form-input" placeholder="يرجى إدخال كلمة مرور الأموال المكونة من 6-16 حرفًا وأرقام">
+          <button type="button" class="input-suffix" onclick="togglePwd('reg-pay-password',this)">إظهار</button>
+        </div>
+      </div>
+      <div class="input-group">
+        <label class="input-label">رقم الهاتف المحمول</label>
+        <input id="reg-phone" type="tel" class="form-input" placeholder="يرجى إدخال رقم الهاتف المحمول المسجل">
+      </div>
+      <div class="input-group">
+        <label class="input-label">كود الدعوة</label>
+        <input id="reg-invite-code" type="text" class="form-input" placeholder="يرجى إدخال كود دعوة المرشح">
+      </div>
+      <button type="submit" class="btn-primary">التسجيل</button>
+    </form>
+    <div class="form-link">لقد قمت بالتسجيل من قبل؟ <span id="btn-to-login" onclick="App.showPage('login')">تسجيل الدخول</span></div>
+  </div>
+</div>
+
+<!-- ==================== PAGE: FORGOT PASSWORD ==================== -->
+<div id="page-forgot" class="page">
+  <div class="nav-bar">
+    <button class="nav-back" data-back="login">&#8594;</button>
+    <div class="nav-title">إعادة تعيين كلمة المرور</div>
+  </div>
+  <div class="form-card" style="margin-top:0">
+    <form id="forgot-form">
+      <div class="input-group">
+        <label class="input-label">البريد الإلكتروني</label>
+        <input id="forgot-email" type="email" class="form-input" placeholder="يرجى إدخال البريد الإلكتروني">
+      </div>
+      <div class="input-group">
+        <label class="input-label">كود التحقق</label>
+        <div class="input-wrap">
+          <input id="forgot-code" type="text" class="form-input" placeholder="يرجى إدخال كود التحقق" style="padding-left:80px">
+          <button type="button" id="btn-send-forgot-code" class="input-suffix">إرسال</button>
+        </div>
+      </div>
+      <div class="input-group">
+        <label class="input-label">كلمة المرور الجديدة</label>
+        <div class="input-wrap">
+          <input id="forgot-new-password" type="password" class="form-input" placeholder="يرجى إدخال كلمة مرور مكونة من 6-16 حرفًا">
+          <button type="button" class="input-suffix" onclick="togglePwd('forgot-new-password',this)">إظهار</button>
+        </div>
+      </div>
+      <div class="input-group">
+        <label class="input-label">يرجى تأكيد كلمة المرور الجديدة</label>
+        <div class="input-wrap">
+          <input id="forgot-confirm-password" type="password" class="form-input" placeholder="يرجى تأكيد كلمة المرور الجديدة">
+          <button type="button" class="input-suffix" onclick="togglePwd('forgot-confirm-password',this)">إظهار</button>
+        </div>
+      </div>
+      <button type="submit" class="btn-primary">تأكيد</button>
+    </form>
+  </div>
+</div>
+
+<!-- ==================== PAGE: HOME ==================== -->
+<div id="page-home" class="page">
+  <div class="home-header">
+    <div class="home-greeting">أهلاً بك 👋</div>
+    <div class="home-total-label">إجمالي الأصول</div>
+    <div class="home-total-value" id="home-total-assets">0.00 USDT</div>
+  </div>
+  <div class="home-actions">
+    <div class="action-btn" onclick="App.showPage('deposit')">
+      <span class="action-icon">📥</span><span class="action-label">الإيداع</span>
+    </div>
+    <div class="action-btn" onclick="App.showPage('withdraw')">
+      <span class="action-icon">📤</span><span class="action-label">السحب</span>
+    </div>
+    <div class="action-btn" onclick="App.showPage('transfer')">
+      <span class="action-icon">🔄</span><span class="action-label">التحويل</span>
+    </div>
+    <div class="action-btn" onclick="App.showPage('wallet')">
+      <span class="action-icon">👛</span><span class="action-label">الأصول</span>
+    </div>
+  </div>
+  <div class="section-title">العملات الرئيسية</div>
+  <div class="card" style="padding:0;overflow:hidden">
+    <div id="home-currency-list"><div class="empty-text">جاري التحميل...</div></div>
+  </div>
+  <div class="section-title">اطلاق عملة جديدة</div>
+  <div class="card" style="padding:0;overflow:hidden">
+    <div id="home-presale-list"><div class="empty-text">جاري التحميل...</div></div>
+  </div>
+</div>
+
+<!-- ==================== PAGE: MARKET ==================== -->
+<div id="page-market" class="page">
+  <div class="nav-bar" style="position:sticky;top:0">
+    <div class="nav-title">الأسعار السوقية</div>
+    <button class="nav-action" onclick="Pages.market.load()">🔄</button>
+  </div>
+  <div class="market-search-wrap" style="position:relative">
+    <input id="market-search" class="market-search-input" type="text" placeholder="بحث عن العملة">
+  </div>
+  <div class="market-tabs">
+    <div class="market-tab active">الكل</div>
+    <div class="market-tab">المفضلة</div>
+    <div class="market-tab">USDT</div>
+  </div>
+  <div id="market-list"><div class="empty-text">جاري التحميل...</div></div>
+</div>
+
+<!-- ==================== PAGE: TRADE ==================== -->
+<div id="page-trade" class="page">
+  <div class="nav-bar">
+    <div class="nav-title">التداول</div>
+  </div>
+  <div style="padding:20px 16px;text-align:center;color:var(--text2)">
+    <div style="font-size:40px;margin-bottom:12px">📊</div>
+    <div>يرجى اختيار العملة من صفحة الأسواق للتداول</div>
+    <button class="btn-primary" style="margin-top:20px" onclick="App.showPage('market')">انتقل إلى الأسواق</button>
+  </div>
+</div>
+
+<!-- ==================== PAGE: FINANCE ==================== -->
+<div id="page-finance" class="page">
+  <div class="finance-banner">
+    <div class="finance-banner-title">التمويل المالي</div>
+    <div class="finance-banner-sub">عائدات ثابتة، آمن وموثوق</div>
+  </div>
+  <div class="finance-stats">
+    <div class="finance-stat"><div class="finance-stat-val">35%</div><div class="finance-stat-label">نسبة النجاح لمدة 30 يومًا</div></div>
+    <div class="finance-stat"><div class="finance-stat-val">180%</div><div class="finance-stat-label">نسبة العائد على الاستثمار</div></div>
+    <div class="finance-stat"><div class="finance-stat-val">--</div><div class="finance-stat-label">عدد الصفقات المقترحة</div></div>
+  </div>
+  <div class="card" style="padding:0;overflow:hidden">
+    <div id="finance-list"><div class="empty-text">جاري التحميل...</div></div>
+  </div>
+</div>
+
+<!-- ==================== PAGE: MINE ==================== -->
+<div id="page-mine" class="page">
+  <div class="mine-header">
+    <div class="mine-avatar">👤</div>
+    <div class="mine-info">
+      <div class="mine-nickname" id="mine-nickname">--</div>
+      <div class="mine-email" id="mine-email"></div>
+      <div class="mine-uid" id="mine-uid"></div>
+      <div class="mine-cert-badge" id="mine-cert-status">غير محقق</div>
+    </div>
+  </div>
+  <div class="mine-menu">
+    <div class="mine-menu-item" onclick="App.showPage('wallet')">
+      <span class="mine-menu-icon">👛</span><span class="mine-menu-label">الأصول</span><span class="mine-menu-arrow">‹</span>
+    </div>
+    <div class="mine-menu-item" onclick="App.showPage('deposit')">
+      <span class="mine-menu-icon">📥</span><span class="mine-menu-label">الإيداع</span><span class="mine-menu-arrow">‹</span>
+    </div>
+    <div class="mine-menu-item" onclick="App.showPage('withdraw')">
+      <span class="mine-menu-icon">📤</span><span class="mine-menu-label">عنوان السحب</span><span class="mine-menu-arrow">‹</span>
+    </div>
+    <div class="mine-menu-item" onclick="App.showPage('invite')">
+      <span class="mine-menu-icon">🎁</span><span class="mine-menu-label">دعوة الأصدقاء</span><span class="mine-menu-arrow">‹</span>
+    </div>
+  </div>
+  <div class="mine-menu">
+    <div class="mine-menu-item" onclick="App.showPage('verified')">
+      <span class="mine-menu-icon">✅</span><span class="mine-menu-label">التحقق من الهوية بالاسم الحقيقي</span><span class="mine-menu-arrow">‹</span>
+    </div>
+    <div class="mine-menu-item" onclick="App.showPage('certified')">
+      <span class="mine-menu-icon">🔐</span><span class="mine-menu-label">المصادقة بالجوجل</span><span class="mine-menu-arrow">‹</span>
+    </div>
+    <div class="mine-menu-item" onclick="App.showPage('nickname')">
+      <span class="mine-menu-icon">✏️</span><span class="mine-menu-label">تعديل الاسم المستعار</span><span class="mine-menu-arrow">‹</span>
+    </div>
+    <div class="mine-menu-item" onclick="App.showPage('changeLoginPassword')">
+      <span class="mine-menu-icon">🔑</span><span class="mine-menu-label">تعديل كلمة مرور الدخول</span><span class="mine-menu-arrow">‹</span>
+    </div>
+    <div class="mine-menu-item" onclick="App.showPage('changePayPassword')">
+      <span class="mine-menu-icon">💳</span><span class="mine-menu-label">تعديل كلمة مرور الدفع</span><span class="mine-menu-arrow">‹</span>
+    </div>
+  </div>
+  <div class="mine-menu">
+    <div class="mine-menu-item" onclick="App.showPage('notices')">
+      <span class="mine-menu-icon">🔔</span><span class="mine-menu-label">إشعارات النظام</span><span class="mine-menu-arrow">‹</span>
+    </div>
+    <div class="mine-menu-item" onclick="App.showPage('help')">
+      <span class="mine-menu-icon">❓</span><span class="mine-menu-label">مركز المساعدة</span><span class="mine-menu-arrow">‹</span>
+    </div>
+    <div class="mine-menu-item" onclick="App.showPage('download')">
+      <span class="mine-menu-icon">📱</span><span class="mine-menu-label">تنزيل التطبيق الهاتفي</span><span class="mine-menu-arrow">‹</span>
+    </div>
+    <div class="mine-menu-item" onclick="App.showPage('settings')">
+      <span class="mine-menu-icon">⚙️</span><span class="mine-menu-label">الإعدادات</span><span class="mine-menu-arrow">‹</span>
+    </div>
+    <div class="mine-menu-item" id="btn-logout">
+      <span class="mine-menu-icon">🚪</span><span class="mine-menu-label" style="color:var(--red)">تسجيل الخروج</span><span class="mine-menu-arrow">‹</span>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== PAGE: WALLET ==================== -->
+<div id="page-wallet" class="page">
+  <div class="nav-bar">
+    <button class="nav-back" data-back="home">&#8594;</button>
+    <div class="nav-title">الأصول</div>
+  </div>
+  <div class="wallet-header">
+    <div class="wallet-total-label">إجمالي الأصول</div>
+    <div class="wallet-total-value" id="wallet-total">0.0000 USDT</div>
+  </div>
+  <div class="wallet-actions">
+    <div class="wallet-action-btn" onclick="App.showPage('deposit')"><span class="wallet-action-icon">📥</span>الإيداع</div>
+    <div class="wallet-action-btn" onclick="App.showPage('withdraw')"><span class="wallet-action-icon">📤</span>السحب</div>
+    <div class="wallet-action-btn" onclick="App.showPage('transfer')"><span class="wallet-action-icon">🔄</span>التحويل</div>
+  </div>
+  <div class="section-title">قائمة العملات</div>
+  <div id="wallet-coin-list"><div class="empty-text">جاري التحميل...</div></div>
+</div>
+
+<!-- ==================== PAGE: DEPOSIT ==================== -->
+<div id="page-deposit" class="page">
+  <div class="nav-bar">
+    <button class="nav-back" data-back="wallet">&#8594;</button>
+    <div class="nav-title">الإيداع</div>
+  </div>
+  <div class="tips-box" style="margin:12px 16px">يرجى التأكد من قناة الإيداع بشكل صحيح، وتحمل مسؤولية النتائج السلبية للعمليات غير الصحيحة</div>
+  <div class="form-card" style="margin-top:0">
+    <div class="input-group">
+      <label class="input-label">طريقة الإيداع</label>
+      <select id="deposit-method" class="form-select">
+        <option value="">يرجى اختيار طريقة الإيداع</option>
+        <option value="USDT-TRC20">USDT-TRC20</option>
+        <option value="USDT-ERC20">USDT-ERC20</option>
+        <option value="BTC">BTC</option>
+        <option value="ETH">ETH</option>
+      </select>
+    </div>
+    <div class="input-group">
+      <label class="input-label">العملة</label>
+      <select id="deposit-coin" class="form-select"><option>USDT</option></select>
+    </div>
+    <div class="input-group">
+      <label class="input-label">عنوان الإيداع</label>
+      <div class="address-box">
+        <span id="deposit-address-val" class="address-val">--</span>
+        <button class="copy-btn" onclick="copyText(document.getElementById('deposit-address-val').textContent)">نسخ</button>
+      </div>
+      <div class="tips-box mt-8"><span class="text-primary">الشبكة: </span><span id="deposit-network-val">--</span></div>
+    </div>
+    <form id="deposit-form">
+      <div class="input-group">
+        <label class="input-label">مبلغ الإيداع</label>
+        <input id="deposit-amount" type="number" class="form-input" placeholder="يرجى إدخال مبلغ الإيداع" min="0" step="any">
+      </div>
+      <div class="input-group">
+        <label class="input-label">عنوان المحفظة</label>
+        <input id="deposit-wallet-address" type="text" class="form-input" placeholder="يرجى إدخال عنوان المحفظة">
+      </div>
+      <div class="input-group">
+        <label class="input-label">هاش التعامل</label>
+        <input id="deposit-hash" type="text" class="form-input" placeholder="يرجى إدخال هاش التعامل">
+      </div>
+      <div class="input-group">
+        <label class="input-label">ملاحظات أخرى</label>
+        <input id="deposit-remark" type="text" class="form-input" placeholder="ملاحظات أخرى (اختياري)">
+      </div>
+      <button type="submit" class="btn-primary">تأكيد الإيداع</button>
+    </form>
+  </div>
+</div>
+
+<!-- ==================== PAGE: WITHDRAW ==================== -->
+<div id="page-withdraw" class="page">
+  <div class="nav-bar">
+    <button class="nav-back" data-back="wallet">&#8594;</button>
+    <div class="nav-title">السحب</div>
+  </div>
+  <div class="form-card" style="margin-top:0">
+    <form id="withdraw-form">
+      <div class="input-group">
+        <label class="input-label">العملة</label>
+        <select id="withdraw-coin" class="form-select"><option>USDT</option></select>
+      </div>
+      <div class="input-group">
+        <label class="input-label">عنوان السحب</label>
+        <input id="withdraw-address" type="text" class="form-input" placeholder="يرجى ربط عنوان السحب أولاً">
+      </div>
+      <div class="input-group">
+        <label class="input-label">الكمية</label>
+        <input id="withdraw-amount" type="number" class="form-input" placeholder="يرجى إدخال كمية السحب بتنسيق صحيح" min="0" step="any">
+      </div>
+      <div class="input-group">
+        <label class="input-label">كلمة مرور الأموال</label>
+        <div class="input-wrap">
+          <input id="withdraw-pay-password" type="password" class="form-input" placeholder="يرجى إدخال كلمة مرور الأموال">
+          <button type="button" class="input-suffix" onclick="togglePwd('withdraw-pay-password',this)">إظهار</button>
+        </div>
+      </div>
+      <button type="submit" class="btn-primary">تأكيد السحب</button>
+    </form>
+  </div>
+</div>
+
+<!-- ==================== PAGE: TRANSFER ==================== -->
+<div id="page-transfer" class="page">
+  <div class="nav-bar">
+    <button class="nav-back" data-back="wallet">&#8594;</button>
+    <div class="nav-title">التحويل</div>
+  </div>
+  <div class="form-card" style="margin-top:0">
+    <form id="transfer-form">
+      <div class="input-group">
+        <label class="input-label">من</label>
+        <select id="transfer-from" class="form-select">
+          <option value="trade">أصول التداول</option>
+          <option value="fund">حساب الأموال</option>
+        </select>
+      </div>
+      <div class="input-group">
+        <label class="input-label">إلى</label>
+        <select id="transfer-to" class="form-select">
+          <option value="fund">حساب الأموال</option>
+          <option value="trade">أصول التداول</option>
+        </select>
+      </div>
+      <div class="input-group">
+        <label class="input-label">المبلغ</label>
+        <input id="transfer-amount" type="number" class="form-input" placeholder="يرجى إدخال المبلغ" min="0" step="any">
+      </div>
+      <button type="submit" class="btn-primary">تأكيد التحويل</button>
+    </form>
+  </div>
+</div>
+
+<!-- ==================== PAGE: VERIFIED (KYC) ==================== -->
+<div id="page-verified" class="page">
+  <div class="nav-bar">
+    <button class="nav-back" data-back="mine">&#8594;</button>
+    <div class="nav-title">التحقق من الهوية</div>
+  </div>
+  <div class="tips-box" style="margin:12px 16px">يرجى تقديم بيانات حقيقية، حيث أن البيانات المزيفة لن تحظى بحماية من أي نوع</div>
+  <div class="form-card" style="margin-top:0">
+    <form id="kyc-form">
+      <div class="input-group">
+        <label class="input-label">الاسم الحقيقي</label>
+        <input id="kyc-realname" type="text" class="form-input" placeholder="يرجى إدخال الاسم">
+      </div>
+      <div class="input-group">
+        <label class="input-label">رقم الهوية</label>
+        <input id="kyc-id-card" type="text" class="form-input" placeholder="يرجى إدخال رقم الهوية">
+      </div>
+      <div class="input-group">
+        <label class="input-label">صورة امامية الهوية</label>
+        <input id="kyc-front-photo" type="file" class="form-input" accept="image/*" style="padding:10px">
+      </div>
+      <div class="input-group">
+        <label class="input-label">صورة خلفية الهوية</label>
+        <input id="kyc-back-photo" type="file" class="form-input" accept="image/*" style="padding:10px">
+      </div>
+      <div class="input-group">
+        <label class="input-label">صورة الشخص مع الهوية</label>
+        <input id="kyc-handheld-photo" type="file" class="form-input" accept="image/*" style="padding:10px">
+      </div>
+      <button type="submit" class="btn-primary">إرسال التعديلات</button>
+    </form>
+  </div>
+</div>
+
+<!-- ==================== PAGE: CERTIFIED (Google Auth) ==================== -->
+<div id="page-certified" class="page">
+  <div class="nav-bar">
+    <button class="nav-back" data-back="mine">&#8594;</button>
+    <div class="nav-title">المصادقة بالجوجل</div>
+  </div>
+  <div class="tips-box" style="margin:12px 16px">ربط مُصادِق Google، لجعل الأموال أكثر أمانًا</div>
+  <div class="form-card" style="margin-top:0">
+    <p style="font-size:13px;color:var(--text2);margin-bottom:12px">قم بتنزيل Google Authenticator للربط</p>
+    <div class="qr-code-wrap">
+      <img id="google-qr-code" class="qr-code-img" src="" alt="QR Code" onerror="this.style.display='none'">
+    </div>
+    <p style="font-size:13px;color:var(--text2);margin:12px 0 6px">مفتاح الأمان:</p>
+    <div class="secret-box" id="google-secret">-- انتظر التحميل --</div>
+    <button class="copy-btn" style="width:100%;padding:10px;margin-bottom:16px" onclick="copyText(document.getElementById('google-secret').textContent)">نسخ المفتاح</button>
+    <form id="google-bind-form">
+      <div class="input-group">
+        <label class="input-label">أدخل كود التحقق</label>
+        <input id="google-code" type="text" class="form-input" placeholder="أدخل كود التحقق من التطبيق">
+      </div>
+      <button type="submit" class="btn-primary">ربط الآن</button>
+    </form>
+  </div>
+</div>
+
+<!-- ==================== PAGE: NICKNAME ==================== -->
+<div id="page-nickname" class="page">
+  <div class="nav-bar">
+    <button class="nav-back" data-back="mine">&#8594;</button>
+    <div class="nav-title">تعديل الاسم المستعار</div>
+  </div>
+  <div class="form-card" style="margin-top:0">
+    <form id="nickname-form">
+      <div class="input-group">
+        <label class="input-label">الاسم المستعار</label>
+        <input id="nickname-input" type="text" class="form-input" placeholder="يرجى إدخال الاسم المستعار" maxlength="8">
+      </div>
+      <p class="text-gray" style="font-size:12px;margin-bottom:12px">يرجى عدم إدخال أحرف خاصة، ولا يزيد طول الاسم المستعار عن 8 أحرف</p>
+      <button type="submit" class="btn-primary">حفظ</button>
+    </form>
+  </div>
+</div>
+
+<!-- ==================== PAGE: CHANGE LOGIN PASSWORD ==================== -->
+<div id="page-changeLoginPassword" class="page">
+  <div class="nav-bar">
+    <button class="nav-back" data-back="mine">&#8594;</button>
+    <div class="nav-title">تعديل كلمة مرور الدخول</div>
+  </div>
+  <div class="form-card" style="margin-top:0">
+    <form id="change-login-pwd-form">
+      <div class="input-group">
+        <label class="input-label">كلمة المرور القديمة</label>
+        <div class="input-wrap">
+          <input id="old-login-pwd" type="password" class="form-input" placeholder="يرجى إدخال كلمة المرور القديمة">
+          <button type="button" class="input-suffix" onclick="togglePwd('old-login-pwd',this)">إظهار</button>
+        </div>
+      </div>
+      <div class="input-group">
+        <label class="input-label">كلمة المرور الجديدة</label>
+        <div class="input-wrap">
+          <input id="new-login-pwd" type="password" class="form-input" placeholder="يرجى إدخال كلمة مرور مكونة من 6-16 حرفًا">
+          <button type="button" class="input-suffix" onclick="togglePwd('new-login-pwd',this)">إظهار</button>
+        </div>
+      </div>
+      <div class="input-group">
+        <label class="input-label">يرجى تأكيد كلمة المرور الجديدة</label>
+        <div class="input-wrap">
+          <input id="confirm-login-pwd" type="password" class="form-input" placeholder="يرجى تأكيد كلمة المرور الجديدة">
+          <button type="button" class="input-suffix" onclick="togglePwd('confirm-login-pwd',this)">إظهار</button>
+        </div>
+      </div>
+      <button type="submit" class="btn-primary">تأكيد</button>
+    </form>
+  </div>
+</div>
+
+<!-- ==================== PAGE: CHANGE PAY PASSWORD ==================== -->
+<div id="page-changePayPassword" class="page">
+  <div class="nav-bar">
+    <button class="nav-back" data-back="mine">&#8594;</button>
+    <div class="nav-title">تعديل كلمة مرور الدفع</div>
+  </div>
+  <div class="form-card" style="margin-top:0">
+    <form id="change-pay-pwd-form">
+      <div class="input-group">
+        <label class="input-label">كلمة المرور القديمة</label>
+        <div class="input-wrap">
+          <input id="old-pay-pwd" type="password" class="form-input" placeholder="يرجى إدخال كلمة المرور القديمة">
+          <button type="button" class="input-suffix" onclick="togglePwd('old-pay-pwd',this)">إظهار</button>
+        </div>
+      </div>
+      <div class="input-group">
+        <label class="input-label">كلمة المرور الجديدة</label>
+        <div class="input-wrap">
+          <input id="new-pay-pwd" type="password" class="form-input" placeholder="يرجى إدخال كلمة مرور الأموال مكونة من 6-16 حرفًا">
+          <button type="button" class="input-suffix" onclick="togglePwd('new-pay-pwd',this)">إظهار</button>
+        </div>
+      </div>
+      <div class="input-group">
+        <label class="input-label">يرجى تأكيد كلمة مرور الأموال الجديدة</label>
+        <div class="input-wrap">
+          <input id="confirm-pay-pwd" type="password" class="form-input" placeholder="يرجى تأكيد كلمة مرور الأموال الجديدة">
+          <button type="button" class="input-suffix" onclick="togglePwd('confirm-pay-pwd',this)">إظهار</button>
+        </div>
+      </div>
+      <button type="submit" class="btn-primary">تأكيد</button>
+    </form>
+  </div>
+</div>
+
+<!-- ==================== PAGE: INVITE ==================== -->
+<div id="page-invite" class="page">
+  <div class="nav-bar">
+    <button class="nav-back" data-back="mine">&#8594;</button>
+    <div class="nav-title">دعوة الأصدقاء</div>
+  </div>
+  <div class="card">
+    <div class="flex-between mb-8">
+      <span class="text-gray">كود الدعوة الخاص بي</span>
+      <strong id="invite-code-val" class="text-primary">--</strong>
+    </div>
+    <div class="flex-between mb-8">
+      <span class="text-gray">عدد المدعوين</span>
+      <strong id="invite-count">0</strong>
+    </div>
+  </div>
+  <div class="form-card" style="margin-top:0">
+    <div class="input-group">
+      <label class="input-label">رابط الدعوة</label>
+      <div class="input-wrap">
+        <input id="invite-link" type="text" class="form-input" readonly placeholder="جاري التحميل...">
+        <button type="button" class="input-suffix" id="btn-copy-invite">نسخ</button>
+      </div>
+    </div>
+  </div>
+  <div class="card">
+    <div style="font-size:13px;color:var(--text2);line-height:1.8">
+      يُسمح لكل مُدعو بالاستفادة من نموذج دعوة واحد فقط.<br>
+      عندما تدعو صديقك، ستحصل على عائدات عندما يقوم بالتداول.
+    </div>
+  </div>
+</div>
+
+<!-- ==================== PAGE: NOTICES ==================== -->
+<div id="page-notices" class="page">
+  <div class="nav-bar">
+    <button class="nav-back" data-back="mine">&#8594;</button>
+    <div class="nav-title">إشعارات النظام</div>
+  </div>
+  <div id="notices-list"><div class="empty-text">جاري التحميل...</div></div>
+</div>
+
+<!-- ==================== PAGE: HELP ==================== -->
+<div id="page-help" class="page">
+  <div class="nav-bar">
+    <button class="nav-back" data-back="mine">&#8594;</button>
+    <div class="nav-title">مركز المساعدة</div>
+  </div>
+  <div style="padding:12px 16px;position:relative">
+    <input id="help-search" class="market-search-input" type="text" placeholder="ابحث عن السؤال الذي تريد معرفته">
+  </div>
+  <div id="help-list"><div class="empty-text">جاري التحميل...</div></div>
+</div>
+
+<!-- ==================== PAGE: SETTINGS ==================== -->
+<div id="page-settings" class="page">
+  <div class="nav-bar">
+    <button class="nav-back" data-back="mine">&#8594;</button>
+    <div class="nav-title">الإعدادات</div>
+  </div>
+  <div class="mine-menu">
+    <div class="mine-menu-item" onclick="App.showPage('language')">
+      <span class="mine-menu-icon">🌐</span><span class="mine-menu-label">اختيار اللغة</span>
+      <span class="mine-menu-right" id="current-lang-val">العربية</span><span class="mine-menu-arrow">‹</span>
+    </div>
+    <div class="mine-menu-item" onclick="App.showPage('theme')">
+      <span class="mine-menu-icon">🎨</span><span class="mine-menu-label">تبديل السمة</span><span class="mine-menu-arrow">‹</span>
+    </div>
+    <div class="mine-menu-item" onclick="App.showPage('updown')">
+      <span class="mine-menu-icon">📈</span><span class="mine-menu-label">ألوان الارتفاع والانخفاض</span><span class="mine-menu-arrow">‹</span>
+    </div>
+    <div class="mine-menu-item" onclick="App.showPage('about')">
+      <span class="mine-menu-icon">ℹ️</span><span class="mine-menu-label">عن التطبيق</span><span class="mine-menu-arrow">‹</span>
+    </div>
+  </div>
+  <div style="margin:20px 16px">
+    <button class="btn-outline" id="btn-logout">تسجيل الخروج</button>
+  </div>
+</div>
+
+<!-- ==================== PAGE: DOWNLOAD ==================== -->
+<div id="page-download" class="page">
+  <div class="nav-bar">
+    <button class="nav-back" data-back="mine">&#8594;</button>
+    <div class="nav-title">تنزيل التطبيق الهاتفي</div>
+  </div>
+  <div style="padding:40px 20px;text-align:center">
+    <div style="font-size:48px;margin-bottom:16px">📱</div>
+    <div style="font-size:20px;font-weight:700;margin-bottom:8px">ExCorX</div>
+    <div style="font-size:13px;color:var(--text2);margin-bottom:24px">ابدأ التداول في أي وقت وأي مكان</div>
+    <a id="download-ios" href="#" class="btn-primary" style="display:block;margin-bottom:12px">🍎 تنزيل iOS</a>
+    <a id="download-android" href="#" class="btn-outline" style="display:block">🤖 تنزيل Android</a>
+  </div>
+</div>
+
+<!-- ==================== TAB BAR ==================== -->
+<div id="main-tabbar">
+  <div class="tab-item" data-tab="home">
+    <span class="tab-icon">🏠</span><span class="tab-label">الرئيسية</span>
+  </div>
+  <div class="tab-item" data-tab="market">
+    <span class="tab-icon">📈</span><span class="tab-label">الأسعار</span>
+  </div>
+  <div class="tab-item" data-tab="trade">
+    <span class="tab-icon">💹</span><span class="tab-label">التداول</span>
+  </div>
+  <div class="tab-item" data-tab="finance">
+    <span class="tab-icon">💰</span><span class="tab-label">التمويل</span>
+  </div>
+  <div class="tab-item" data-tab="mine">
+    <span class="tab-icon">👤</span><span class="tab-label">حسابي</span>
+  </div>
+</div>
+
+<!-- ========== EXTERNAL LIBRARIES ========== -->
+<!-- CryptoJS for MD5 -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.2.0/crypto-js.min.js"></script>
+<!-- jsrsasign for RSA signing -->
+<script src="https://kjur.github.io/jsrsasign/jsrsasign-all-min.js"></script>
+
+<!-- ========== APP SCRIPT ========== -->
+<script src="app.js"></script>
+
+<!-- ========== INLINE HELPERS ========== -->
+<script>
+function togglePwd(id, btn){
+  var el = document.getElementById(id);
+  if(!el) return;
+  if(el.type==='password'){ el.type='text'; btn.textContent='إخفاء'; }
+  else { el.type='password'; btn.textContent='إظهار'; }
+}
+
+// Handle back button click for all data-back nav buttons
+document.addEventListener('click', function(e){
+  var navBack = e.target.closest('[data-back]');
+  if(navBack){
+    var pg = navBack.dataset.back;
+    if(pg) App.showPage(pg);
+  }
+});
+
+// Loan page load when finance tab is clicked
+document.addEventListener('click', function(e){
+  var tab = e.target.closest('.tab-item');
+  if(tab && tab.dataset.tab === 'finance'){
+    // Load finance data
+    if(typeof API !== 'undefined'){
+      API.getSelfList({pageNum:1,pageSize:20}).then(res=>{
+        var list = (res&&res.data&&res.data.list)||(res&&res.data)||[];
+        if(!Array.isArray(list)) list = [];
+        var container = document.getElementById('finance-list');
+        if(!container) return;
+        if(!list.length){ container.innerHTML='<div class="empty-text">لا توجد بيانات مؤقتًا</div>'; return; }
+        container.innerHTML = list.map(item=>`
+          <div class="currency-item">
+            <div class="currency-left">
+              <div class="currency-icon">${(item.name||'').charAt(0)||'F'}</div>
+              <div>
+                <div class="currency-name">${item.name||item.coinName||''}</div>
+                <div class="currency-sub">الكمية المتبقية: ${item.leftAmount||item.amount||'0'}</div>
+              </div>
+            </div>
+            <div class="currency-right">
+              <div class="currency-price">${item.price||item.newPrice||'0.00'}</div>
+              <div class="currency-change up">${item.rate||item.incomeRate||'0.00%'}</div>
+            </div>
+          </div>`).join('');
+      }).catch(()=>{});
+    }
+  }
+});
+
+// Make main pages show tab bar
+['home','market','trade','finance','mine'].forEach(pg=>{
+  var el = document.getElementById('page-'+pg);
+  if(el) el.setAttribute('data-main','true');
+});
+
+// Init download page
+document.addEventListener('DOMContentLoaded', function(){
+  setTimeout(()=>{
+    if(typeof Pages !== 'undefined' && Pages.download) Pages.download.load();
+  }, 2000);
+});
+</script>
+</body>
+</html>
